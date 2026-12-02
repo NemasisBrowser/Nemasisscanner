@@ -26,17 +26,18 @@ jobs:
 
           # Fetch MalwareBazaar recent CSV and extract SHA-256 hashes
           curl -fsSL "https://mb-api.abuse.ch/v2/files/exports/${KEY}/recent.csv" -o /tmp/mb_recent.csv
-      grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f2 | tr -d '"' | tr -d ' ' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt || true
-      wc -l abusech_hashes.txt
+          grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f2 | tr -d '"' | tr -d ' ' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt || true
+          wc -l abusech_hashes.txt
 
-      # Fetch URLhaus recent URLs CSV and extract URLs
-      curl -fsSL -H "Auth-Key: ${KEY}" "https://urlhaus-api.abuse.ch/v1/urls/csv/" -o /tmp/uh_recent.csv || true
-      grep -v '^#' /tmp/uh_recent.csv | cut -d',' -f3 | tr -d '"' | grep -E '^https?://' > abusech_urls.txt || true
-      wc -l abusech_urls.txt
+          # Fetch URLhaus recent URLs CSV and extract URLs
+          curl -fsSL -H "Auth-Key: ${KEY}" "https://urlhaus-api.abuse.ch/v1/urls/csv/" -o /tmp/uh_recent.csv || true
+          grep -v '^#' /tmp/uh_recent.csv | cut -d',' -f3 | tr -d '"' | grep -E '^https?://' > abusech_urls.txt || true
+          wc -l abusech_urls.txt
 
-            # Fetch ThreatFox recent IOCs (last 3 days)
-            curl -fsSL -H "Auth-Key: ${KEY}" -X POST "https://threatfox-api.abuse.ch/api/v1/" \
-              -d '{"query": "get_iocs", "days": 3}' \
+          # Fetch ThreatFox recent IOCs (last 3 days)
+          curl -fsSL -H "Auth-Key: ${KEY}" -X POST "https://threatfox-api.abuse.ch/api/v1/" \
+            -d '{"query": "get_iocs", "days": 3}' \
+            | jq -r '.data[]?.ioc // empty' > abusech_iocs.txt || true
               | jq -r '.data[]?.ioc // empty' > abusech_iocs.txt || true
 
       - name: Commit and push updated threat lists
