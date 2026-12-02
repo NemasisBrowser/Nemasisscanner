@@ -1,2 +1,0 @@
-# Nemasisscanner
-Virus definitions
