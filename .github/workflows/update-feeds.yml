@@ -13,6 +13,20 @@ jobs:
         env:
           KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
         run: |
-          curl -sS "abuse.ch/${KEY}/recent.csv" | grep -v '^#' | cut -d',' -f2 | tr -d '"' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt
-          curl -sS "abuse.ch/${KEY}/recent.csv" | grep -v '^#' | cut -d',' -f3 | tr -d '"' | grep '^http' > abusech_urls.txt
-          curl -sS -H "Auth-Key: ${KEY}" -X POST abuse.ch -d '{"query": "get_iocs", "days": 3}' | jq -r '.data[].ioc' 2>/dev/null > abusech_iocs.txt
+          if [ -z "$KEY" ]; then
+            echo "ABUSECH_AUTH_KEY secret is empty"
+            exit 1
+          fi
+
+          curl -fsSL "https://mb-api.abuse.ch/v2/files/exports/${KEY}/recent.csv" -o /tmp/mb_recent.csv || true
+          if [ -s /tmp/mb_recent.csv ]; then
+            grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f2 | tr -d '"' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt || true
+            grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f3 | tr -d '"' | grep '^http' > abusech_urls.txt || true
+          else
+            : > abusech_hashes.txt
+            : > abusech_urls.txt
+          fi
+
+          curl -fsSL -H "Auth-Key: ${KEY}" -X POST "https://threatfox-api.abuse.ch/api/v1/" \
+            -d '{"query": "get_iocs", "days": 3}' \
+            | jq -r '.data[]?.ioc // empty' > abusech_iocs.txt || true
