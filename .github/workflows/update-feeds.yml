@@ -1,0 +1,52 @@
+name: Update abuse.ch Threat Definitions
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-feeds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and parse abuse.ch feeds
+        env:
+          KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "ABUSECH_AUTH_KEY secret is empty"
+            exit 1
+          fi
+
+          # Fetch MalwareBazaar recent CSV and extract SHA-256 hashes and URLs
+          curl -fsSL "https://mb-api.abuse.ch/v2/files/exports/${KEY}/recent.csv" -o /tmp/mb_recent.csv || true
+          if [ -s /tmp/mb_recent.csv ]; then
+            grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f2 | tr -d '"' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt || true
+            grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f3 | tr -d '"' | grep '^http' > abusech_urls.txt || true
+          else
+            : > abusech_hashes.txt
+            : > abusech_urls.txt
+          fi
+
+          # Fetch ThreatFox recent IOCs (last 3 days)
+          curl -fsSL -H "Auth-Key: ${KEY}" -X POST "https://threatfox-api.abuse.ch/api/v1/" \
+            -d '{"query": "get_iocs", "days": 3}' \
+            | jq -r '.data[]?.ioc // empty' > abusech_iocs.txt || true
+
+      - name: Commit and push updated threat lists
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add abusech_hashes.txt abusech_urls.txt abusech_iocs.txt
+          if ! git diff --staged --quiet; then
+            git commit -m "Update abuse.ch threat definitions"
+            git push
+          else
+            echo "No changes to threat definitions."
+          fi
