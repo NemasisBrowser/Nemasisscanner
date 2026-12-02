@@ -25,7 +25,7 @@ jobs:
           fi
 
           # Fetch MalwareBazaar recent CSV and extract SHA-256 hashes
-      curl -fsSL "https://mb-api.abuse.ch/v2/files/exports/${KEY}/recent.csv" -o /tmp/mb_recent.csv
+          curl -fsSL "https://mb-api.abuse.ch/v2/files/exports/${KEY}/recent.csv" -o /tmp/mb_recent.csv
       grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f2 | tr -d '"' | tr -d ' ' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt || true
       wc -l abusech_hashes.txt
 
