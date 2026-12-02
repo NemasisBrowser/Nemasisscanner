@@ -25,18 +25,17 @@ jobs:
           fi
 
           # Fetch MalwareBazaar recent CSV and print debug info
-# Fetch MalwareBazaar recent CSV and print debug info
-      curl -v -fsSL "https://mb-api.abuse.ch/v2/files/exports/${KEY}/recent.csv" -o /tmp/mb_recent.csv
-      ls -lh /tmp/mb_recent.csv
-      head -n 10 /tmp/mb_recent.csv
+            curl -v -fsSL "https://mb-api.abuse.ch/v2/files/exports/${KEY}/recent.csv" -o /tmp/mb_recent.csv
+            ls -lh /tmp/mb_recent.csv
+            head -n 10 /tmp/mb_recent.csv
 
-      grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f2 | tr -d '"' | tr -d ' ' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt || true
-      wc -l abusech_hashes.txt
+            grep -v '^#' /tmp/mb_recent.csv | cut -d',' -f2 | tr -d '"' | tr -d ' ' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt || true
+            wc -l abusech_hashes.txt
 
-          # Fetch ThreatFox recent IOCs (last 3 days)
-          curl -fsSL -H "Auth-Key: ${KEY}" -X POST "https://threatfox-api.abuse.ch/api/v1/" \
-            -d '{"query": "get_iocs", "days": 3}' \
-            | jq -r '.data[]?.ioc // empty' > abusech_iocs.txt || true
+            # Fetch ThreatFox recent IOCs (last 3 days)
+            curl -fsSL -H "Auth-Key: ${KEY}" -X POST "https://threatfox-api.abuse.ch/api/v1/" \
+              -d '{"query": "get_iocs", "days": 3}' \
+              | jq -r '.data[]?.ioc // empty' > abusech_iocs.txt || true
 
       - name: Commit and push updated threat lists
         run: |
