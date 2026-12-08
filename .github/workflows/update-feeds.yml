@@ -21,9 +21,9 @@ jobs:
         run: |
           set -o pipefail
           PROTO="https://"
-          curl -fsSL -H "Auth-Key: $AUTH_KEY" "${PROTO}bazaar.abuse.ch/export/txt/sha256/recent/" | grep -v '^#' | tr -d '\r' > abusech_hashes.txt
-          curl -fsSL -H "Auth-Key: $AUTH_KEY" "${PROTO}urlhaus.abuse.ch/downloads/text_recent/" | grep -v '^#' | tr -d '\r' > abusech_urls.txt
-          curl -fsSL -H "Auth-Key: $AUTH_KEY" "${PROTO}threatfox.abuse.ch/export/txt/domains/recent/" | grep -v '^#' | tr -d '\r' > abusech_iocs.txt
+          curl -fsSL "${PROTO}mb-api.abuse.ch/v2/files/exports/${AUTH_KEY}/recent.csv" | grep -v '^#' | cut -d',' -f2 | tr -d '" \r' | grep -E '^[a-fA-F0-9]{64}$' > abusech_hashes.txt
+          curl -fsSL "${PROTO}urlhaus-api.abuse.ch/v2/files/exports/${AUTH_KEY}/urls_recent.txt" | grep -v '^#' | tr -d '\r' > abusech_urls.txt
+          curl -fsSL "${PROTO}threatfox-api.abuse.ch/v2/files/exports/${AUTH_KEY}/recent.csv" | grep -v '^#' | cut -d',' -f3 | tr -d '" \r' > abusech_iocs.txt
 
       - name: Build combined YARA ruleset
         env:
