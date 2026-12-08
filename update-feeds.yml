@@ -1,0 +1,44 @@
+name: Update Threat Definitions
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch abuse.ch feeds
+        env:
+          AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+        run: |
+          set -o pipefail
+          PROTO="https://"
+          curl -fsSL -H "Auth-Key: $AUTH_KEY" "${PROTO}bazaar.abuse.ch/export/txt/sha256/recent/" | grep -v '^#' | tr -d '\r' > abusech_hashes.txt
+          curl -fsSL -H "Auth-Key: $AUTH_KEY" "${PROTO}urlhaus.abuse.ch/downloads/text_recent/" | grep -v '^#' | tr -d '\r' > abusech_urls.txt
+          curl -fsSL -H "Auth-Key: $AUTH_KEY" "${PROTO}threatfox.abuse.ch/export/txt/domains/recent/" | grep -v '^#' | tr -d '\r' > abusech_iocs.txt
+
+      - name: Build combined YARA ruleset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download -R YARAHQ/yara-forge -p "yara-forge-rules-core.zip" -O yara-core.zip
+          unzip -p yara-core.zip "*.yar" > public_core.yar
+          touch custom_rules.yar
+          cat custom_rules.yar public_core.yar > yara_rules.yar
+          gzip -9 -c yara_rules.yar > yara_rules.yar.gz
+          rm -f yara-core.zip public_core.yar
+
+      - name: Commit and push updated definitions
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Update threat definitions and YARA rules" && git push --force-with-lease)
